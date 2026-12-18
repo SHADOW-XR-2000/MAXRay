@@ -6,9 +6,7 @@ on:
       - main
     tags:
       - "v*"
-
   pull_request:
-
   workflow_dispatch:
 
 permissions:
@@ -29,18 +27,19 @@ jobs:
           java-version: "17"
 
       - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
+
+      - name: Verify Android SDK
         run: |
           echo "ANDROID_HOME=$ANDROID_HOME"
+          which sdkmanager
           sdkmanager --version
 
-      - name: Accept Android licenses
-        run: |
-          yes | sdkmanager --licenses || true
-
-      - name: Install Android SDK
+      - name: Install Android packages
         run: |
           sdkmanager --install \
-            "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
@@ -62,17 +61,10 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode \
             > "$RUNNER_TEMP/maxray.jks"
 
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/maxray.jks" \
-            >> "$GITHUB_ENV"
-
-          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" \
-            >> "$GITHUB_ENV"
-
-          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" \
-            >> "$GITHUB_ENV"
-
-          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" \
-            >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/maxray.jks" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build Debug APK
         if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
