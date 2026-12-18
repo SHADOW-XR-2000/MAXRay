@@ -1,0 +1,58 @@
+name: MaxRay - Create Signing Key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-key:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Validate secrets
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          test -n "$STORE_PASSWORD" || exit 1
+          test -n "$KEY_PASSWORD" || exit 1
+          test -n "$KEY_ALIAS" || exit 1
+
+      - name: Generate signing key
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/maxray.jks" \
+            -storetype JKS \
+            -storepass "$STORE_PASSWORD" \
+            -keypass "$KEY_PASSWORD" \
+            -alias "$KEY_ALIAS" \
+            -keyalg RSA \
+            -keysize 3072 \
+            -validity 10000 \
+            -dname "CN=MaxRay, OU=Android, O=MaxRay, L=Unknown, ST=Unknown, C=US"
+
+      - name: Encrypt signing key
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          openssl enc -aes-256-cbc \
+            -salt \
+            -pbkdf2 \
+            -iter 600000 \
+            -in "$RUNNER_TEMP/maxray.jks" \
+            -out "$RUNNER_TEMP/maxray.jks.enc" \
+            -pass env:STORE_PASSWORD
+
+      - name: Upload encrypted signing key
+        uses: actions/upload-artifact@v4
+        with:
+          name: MaxRay-encrypted-signing-key
+          path: ${{ runner.temp }}/maxray.jks.enc
+          retention-days: 7
