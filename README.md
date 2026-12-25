@@ -1,6 +1,6 @@
 # MaxRay
 
-Android WebView client for MAX.
+Android Trusted Web Activity (TWA) launcher for MAX.
 
 ## Application
 
@@ -14,7 +14,7 @@ Website: https://web.max.ru/
 - Android SDK 35
 - JDK 17
 - Gradle 8.9
-- Android WebView
+- Trusted Web Activity via Android Browser Helper / Chrome
 
 ## Access control
 
@@ -74,8 +74,15 @@ VPN and proxy detection is best-effort.
 
 IP geolocation is approximate.
 
-MAX compatibility with embedded WebView
-must be tested on a real device.
+TWA requires reciprocal Digital Asset Links:
+the app declares https://web.max.ru and the website
+must publish the matching app package and signing
+certificate at https://web.max.ru/.well-known/assetlinks.json.
+If verification fails, Chrome falls back to a Custom Tab
+with browser UI. This repository cannot configure max.ru.
+
+Web Push is handled by Chrome and the MAX website,
+not by an app-owned Firebase service.
 
 Client-side access checks are not
 tamper-proof.
