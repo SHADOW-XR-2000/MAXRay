@@ -3,6 +3,7 @@ package com.shadowxr.maxray
 import android.app.Activity
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -16,6 +17,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+
+import org.json.JSONObject
+import org.json.JSONTokener
 
 import com.shadowxr.maxray.security.AccessCheck
 import com.shadowxr.maxray.security.CheckResult
@@ -98,9 +102,20 @@ class MainActivity : Activity() {
                 request: WebResourceRequest
             ): Boolean {
                 val scheme = request.url.scheme?.lowercase()
-                // HTTP и HTTPS остаются внутри MaxRay.
-                // Остальные схемы не открываем во внешних приложениях.
                 return scheme != "https" && scheme != "http"
+            }
+
+            override fun onPageFinished(
+                view: WebView,
+                url: String?
+            ) {
+                super.onPageFinished(view, url)
+
+                if (url?.startsWith("https://web.max.ru") == true) {
+                    view.postDelayed({
+                        diagnosePushSupport(view)
+                    }, 8000)
+                }
             }
 
             override fun onReceivedError(
@@ -119,6 +134,7 @@ class MainActivity : Activity() {
         }
 
         webView = browser
+
         setContentView(
             browser,
             ViewGroup.LayoutParams(
@@ -128,6 +144,102 @@ class MainActivity : Activity() {
         )
 
         browser.loadUrl("https://web.max.ru/")
+    }
+
+    private fun diagnosePushSupport(view: WebView) {
+        val script = """
+            (async function() {
+                try {
+                    const swAvailable =
+                        'serviceWorker' in navigator;
+
+                    const pushAvailable =
+                        typeof window.PushManager !== 'undefined';
+
+                    const notificationAvailable =
+                        typeof window.Notification !== 'undefined';
+
+                    const permission = notificationAvailable
+                        ? Notification.permission
+                        : 'unavailable';
+
+                    let registrations = [];
+
+                    if (swAvailable) {
+                        const regs =
+                            await navigator.serviceWorker.getRegistrations();
+
+                        registrations = await Promise.all(
+                            regs.map(async (r) => {
+                                let subscribed = false;
+
+                                try {
+                                    if (r.pushManager) {
+                                        const sub =
+                                            await r.pushManager.getSubscription();
+
+                                        subscribed = sub !== null;
+                                    }
+                                } catch (e) {}
+
+                                return {
+                                    scope: r.scope,
+                                    pushManager: !!r.pushManager,
+                                    subscribed: subscribed
+                                };
+                            })
+                        );
+                    }
+
+                    return JSON.stringify({
+                        serviceWorker: swAvailable,
+                        pushManager: pushAvailable,
+                        notification: notificationAvailable,
+                        notificationPermission: permission,
+                        registrations: registrations.length,
+                        activeSubscription:
+                            registrations.some(r => r.subscribed),
+                        details: registrations
+                    });
+
+                } catch (e) {
+                    return JSON.stringify({
+                        error: String(e)
+                    });
+                }
+            })();
+        """.trimIndent()
+
+        view.evaluateJavascript(script) { result ->
+            try {
+                val decoded =
+                    JSONTokener(result).nextValue() as? String ?: result
+
+                Log.i("MaxRayPushDiag", decoded)
+
+                val data = JSONObject(decoded)
+
+                val message = """
+                    Service Worker: ${data.optBoolean("serviceWorker")}
+                    PushManager: ${data.optBoolean("pushManager")}
+                    Notifications: ${data.optBoolean("notification")}
+                    Permission: ${data.optString("notificationPermission")}
+                    Registrations: ${data.optInt("registrations")}
+                    Active subscription: ${data.optBoolean("activeSubscription")}
+                """.trimIndent()
+
+                runOnUiThread {
+                    Toast.makeText(
+                        this,
+                        message,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+
+            } catch (e: Exception) {
+                Log.e("MaxRayPushDiag", "Diagnostic error", e)
+            }
+        }
     }
 
     private fun showMessage(
