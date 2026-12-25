@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App-to-site Digital Asset Links statement. The site must also publish
+         the reciprocal app statement at https://web.max.ru/.well-known/assetlinks.json. -->
+    <string name="asset_statements" translatable="false">
+        [{
+            \"relation\": [\"delegate_permission/common.handle_all_urls\"],
+            \"target\": {
+                \"namespace\": \"web\",
+                \"site\": \"https://web.max.ru\"
+            }
+        }]
+    </string>
+</resources>

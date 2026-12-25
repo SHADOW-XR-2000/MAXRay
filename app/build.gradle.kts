@@ -72,3 +72,7 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    implementation("com.google.androidbrowserhelper:androidbrowserhelper:2.8.0")
+}
