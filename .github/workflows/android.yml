@@ -3,7 +3,7 @@ name: MaxRay Android Build
 on:
   push:
     branches:
-      - main
+      - "**"
   pull_request:
   workflow_dispatch:
 
@@ -22,7 +22,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: main
           fetch-depth: 0
 
       - name: Setup Java
@@ -64,8 +63,8 @@ jobs:
         run: |
           set -e
 
-          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
-            echo "Release must be started from main branch"
+          if [ "$GITHUB_REF_TYPE" != "branch" ]; then
+            echo "Release must be started from a branch, not a tag"
             exit 1
           fi
 
@@ -140,7 +139,7 @@ jobs:
 
           if ! git diff --cached --quiet; then
             git commit -m "Release $VERSION [skip ci]"
-            git push origin HEAD:main
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
 
           git tag "$TAG"
